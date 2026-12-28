@@ -1,0 +1,29 @@
+#!/bin/bash
+set -euo pipefail
+
+ROOT="/Library/Application Support/PatchMgr"
+install -d -o root -g wheel -m 755 "$ROOT"
+install -d -o root -g wheel -m 755 "$ROOT/Inbox"
+install -d -o root -g wheel -m 755 "$ROOT/Staging"
+install -d -o root -g wheel -m 755 "$ROOT/Quarantine"
+install -d -o root -g wheel -m 755 "$ROOT/State"
+install -d -o root -g wheel -m 755 "$ROOT/bin"
+install -d -o root -g wheel -m 755 "$ROOT/Frameworks"
+
+chown root:wheel /Library/LaunchDaemons/virtualpete.patchmgr.daemon.plist
+chmod 644 /Library/LaunchDaemons/virtualpete.patchmgr.daemon.plist
+chown root:wheel /Library/LaunchAgents/virtualpete.patchmgr.agent.plist
+chmod 644 /Library/LaunchAgents/virtualpete.patchmgr.agent.plist
+
+launchctl bootout system/virtualpete.patchmgr.daemon 2>/dev/null || true
+launchctl bootstrap system /Library/LaunchDaemons/virtualpete.patchmgr.daemon.plist
+launchctl enable system/virtualpete.patchmgr.daemon
+launchctl kickstart -k system/virtualpete.patchmgr.daemon
+
+CONSOLE_UID="$(stat -f %u /dev/console)"
+if [[ "$CONSOLE_UID" != "0" ]]; then
+  launchctl bootout "gui/${CONSOLE_UID}/virtualpete.patchmgr.agent" 2>/dev/null || true
+  launchctl bootstrap "gui/${CONSOLE_UID}" /Library/LaunchAgents/virtualpete.patchmgr.agent.plist || true
+fi
+
+exit 0
