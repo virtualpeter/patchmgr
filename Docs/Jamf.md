@@ -15,19 +15,59 @@ For each software title:
 
 1. Keep the existing package in the Jamf package store.
 2. Create a policy that **caches** the package.
-3. Add a script or Files and Processes payload that moves the cached package from the Waiting Room into the waiting folder as root:
+3. Add this script to the policy, set to run after the package is cached. Set Parameter 4 to a prefix of the cached package filename, for example `GoogleChrome` for `GoogleChrome-131.0.6778.86.pkg`:
 
 ```bash
 #!/bin/bash
 set -euo pipefail
-CACHED="/Library/Application Support/JAMF/Waiting Room/${PACKAGE_NAME}"
+
+PREFIX="${4:-}"
+WAITING_ROOM="/Library/Application Support/JAMF/Waiting Room"
 INBOX="/Library/Application Support/PatchMgr/Inbox"
+
+if [[ -z "$PREFIX" ]]; then
+  echo "Parameter 4 must be a prefix of the cached package filename." >&2
+  exit 1
+fi
+if [[ "$PREFIX" == *"/"* || "$PREFIX" == *$'\n'* || "$PREFIX" == "." || "$PREFIX" == ".." ]]; then
+  echo "Parameter 4 must be a filename prefix, not a path." >&2
+  exit 1
+fi
+
 install -d -o root -g wheel -m 755 "$INBOX"
+
+shopt -s nullglob
+matches=()
+for candidate in "$WAITING_ROOM"/"$PREFIX"*; do
+  name="$(basename "$candidate")"
+  [[ "$name" == *.pkg || "$name" == *.PKG ]] || continue
+  matches+=("$candidate")
+done
+
+if [[ ${#matches[@]} -eq 0 ]]; then
+  echo "No cached .pkg in the Waiting Room matches prefix: $PREFIX" >&2
+  exit 1
+fi
+if [[ ${#matches[@]} -gt 1 ]]; then
+  echo "Multiple cached packages match prefix $PREFIX:" >&2
+  printf '  %s\n' "${matches[@]}" >&2
+  exit 1
+fi
+
+CACHED="${matches[0]}"
+NAME="$(basename "$CACHED")"
+if [[ -L "$CACHED" || ! -f "$CACHED" ]]; then
+  echo "Cached package is not a regular file: $CACHED" >&2
+  exit 1
+fi
+
 # Move, do not leave a user-writable drop folder.
-mv "$CACHED" "$INBOX/${PACKAGE_NAME}"
-chown root:wheel "$INBOX/${PACKAGE_NAME}"
-chmod 640 "$INBOX/${PACKAGE_NAME}"
+mv "$CACHED" "$INBOX/$NAME"
+chown root:wheel "$INBOX/$NAME"
+chmod 640 "$INBOX/$NAME"
 ```
+
+The script fails if Parameter 4 is empty, if nothing matches, or if more than one Waiting Room package matches.
 
 Do **not** run `/usr/sbin/installer` from the Jamf policy. The PatchMgr daemon stages the package, asks the console user, and installs after approval or deadline.
 

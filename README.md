@@ -108,7 +108,7 @@ The uninstaller stops the daemon, agent, and GUI, then removes the app, launchd 
 1. Upload the signed, notarized package.
 2. Install it with a Jamf or Intune package policy.
 3. Deploy `Config/virtualpete.patchmgr.mobileconfig` so Login Items does not prompt and policy keys are forced.
-4. For each software title, cache the vendor `.pkg` and move it as root from the Jamf Waiting Room into `/Library/Application Support/PatchMgr/Inbox`. Do not run `/usr/sbin/installer` from the MDM policy.
+4. For each software title, cache the vendor `.pkg` and run the Jamf script in `Docs/Jamf.md` with Parameter 4 set to a prefix of that package filename. The script moves the matching Waiting Room package as root into `/Library/Application Support/PatchMgr/Inbox`. Do not run `/usr/sbin/installer` from the MDM policy.
 
 See `Docs/Jamf.md` for the drop-folder recipe.
 
