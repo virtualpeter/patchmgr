@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Bindable var model: UpdatesViewModel
+    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -23,6 +24,12 @@ struct ContentView: View {
         .padding(20)
         .frame(minWidth: 520, minHeight: 420)
         .task { model.start() }
+        .onAppear { model.acknowledgeWindowPresented() }
+        .onChange(of: model.shouldCloseWindow) { _, shouldClose in
+            guard shouldClose else { return }
+            dismissWindow(id: PatchMgrWindowID.updates)
+            model.acknowledgeWindowPresented()
+        }
     }
 
     private var header: some View {

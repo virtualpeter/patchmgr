@@ -8,7 +8,7 @@ Running the app from Xcode only starts the GUI. The daemon, agent, waiting folde
 
 - `PatchMgrDaemon` — root LaunchDaemon, owns Inbox/Staging, installs with `/usr/sbin/installer`
 - `PatchMgrAgent` — per-user LaunchAgent, posts User Notifications
-- `PatchMgr.app` — SwiftUI GUI; it can only list updates and send opaque IDs over XPC
+- `PatchMgr.app` — SwiftUI GUI that stays off the Dock; it can only list updates and send opaque IDs over XPC
 - `PatchMgrKit` — shared catalog, policy, path checks, and XPC contracts
 
 Identifiers follow the crate/buddy pattern: `virtualpete.patchmgr`, `virtualpete.patchmgr.daemon`, `virtualpete.patchmgr.agent`, `virtualpete.patchmgr.kit`.
@@ -87,7 +87,7 @@ launchctl print gui/$(id -u)/virtualpete.patchmgr.agent
 ls -ld "/Library/Application Support/PatchMgr/Inbox"
 ```
 
-Open `/Applications/PatchMgr.app` or click the menu extra. If the daemon is not running, the window says updates cannot be applied.
+Open `/Applications/PatchMgr.app` or click the menu extra. The review window stays off the Dock. After a successful deferral, or after an install finishes with no remaining updates, the window closes and the menu extra stays available. Reopen the window from the menu extra. If the daemon is not running, the window says updates cannot be applied.
 
 ## Uninstall
 

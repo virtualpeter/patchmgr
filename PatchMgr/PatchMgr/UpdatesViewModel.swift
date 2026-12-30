@@ -9,9 +9,11 @@ final class UpdatesViewModel {
     var selectedIDs: Set<UUID> = []
     var errorMessage: String?
     var isBusy = false
+    var shouldCloseWindow = false
 
     private let client: DaemonClient?
     private let usesPreviewData: Bool
+    private var awaitingInstallCompletion = false
 
     init() {
         usesPreviewData = false
@@ -26,6 +28,7 @@ final class UpdatesViewModel {
         client?.onJobUpdate = { [weak self] job in
             Task { @MainActor in
                 self?.snapshot?.job = job
+                await self?.refresh()
             }
         }
     }
@@ -57,9 +60,11 @@ final class UpdatesViewModel {
                 selectedIDs = Set(snapshot.updates.map(\.id))
             }
             errorMessage = snapshot.inboxHealthy ? snapshot.lastError : (snapshot.lastError ?? "The waiting folder is not in a safe state.")
+            considerClosingAfterInstall()
         } catch {
             snapshot = nil
             errorMessage = "Updates cannot be applied because the privileged service is unavailable."
+            awaitingInstallCompletion = false
         }
     }
 
@@ -73,14 +78,14 @@ final class UpdatesViewModel {
 
     func installSelected() async {
         guard let client else { return }
-        await run {
+        await startInstall {
             try await client.installUpdates(Array(selectedIDs))
         }
     }
 
     func installAll() async {
         guard let client else { return }
-        await run {
+        await startInstall {
             try await client.installAll()
         }
     }
@@ -89,6 +94,32 @@ final class UpdatesViewModel {
         guard let client else { return }
         await run {
             try await client.deferUpdates(Array(selectedIDs))
+        }
+        if errorMessage == nil {
+            shouldCloseWindow = true
+        }
+    }
+
+    func acknowledgeWindowPresented() {
+        shouldCloseWindow = false
+    }
+
+    private func startInstall(_ work: () async throws -> CatalogSnapshot) async {
+        awaitingInstallCompletion = true
+        await run(work)
+        if errorMessage != nil {
+            awaitingInstallCompletion = false
+            return
+        }
+        considerClosingAfterInstall()
+    }
+
+    private func considerClosingAfterInstall() {
+        guard awaitingInstallCompletion, let snapshot else { return }
+        if snapshot.job.isRunning { return }
+        awaitingInstallCompletion = false
+        if snapshot.job.failedIDs.isEmpty, snapshot.updates.isEmpty, errorMessage == nil {
+            shouldCloseWindow = true
         }
     }
 
